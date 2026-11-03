@@ -68,7 +68,7 @@ Tests guard behavior against regressions from concurrent and later work. Every t
 
 Before writing or changing a test, read `.vorch/domain-maps/development/testing.md`: what to assert, how to wait, and what the gates isolate.
 
-**Verify UI changes in a real browser** with the `playwright-cli` Skill (`.agents/skills/playwright-cli/SKILL.md` where your client does not provide it), against throwaway data, with screenshots. Never use the Codex in-app browser or the Codex Browser plugin for this project: it is unstable in this workspace and can crash the Codex app.
+**Verify UI changes in a real browser** with the `playwright-cli` Skill (`.agents/skills/playwright-cli/SKILL.md` where your client does not provide it), against throwaway data, with screenshots. Never use a browser built into your agent app or its browser plugin for this project: it is unstable in this workspace and can crash the app.
 
 **Tests run at push, not at commit or merge.** Commits and merges get static checks only: run the tests covering your change yourself and commit once they pass; leave failures your change cannot explain to the push and mention them in your report.
 
@@ -88,6 +88,8 @@ Maintain affected documentation as part of the task with small, factual updates:
 - `skill/gusto/` - the shipped agent skill is the usage documentation for agents operating Gusto; when CLI, service or installation behavior changes, update `SKILL.md` and its references in the same change, and keep `README.md` consistent for human users
 - `.vorch/FLAGGED.md` - git-ignored, never commit it; keep only confirmed, concrete, still-open concerns, with the evidence and affected behavior. During implementation, fix confirmed bugs with a clear, bounded, low-risk solution even outside the original task; defer them to this file only with a concrete reason. Investigate a suspicion before adding it; when reviewing an existing suspicion, check it before removing it. Do not add pending evaluations, missing live checks, speculative future failures, or completion notes. Append at the bottom, or fold into a related entry when one fits; delete an entry once its concern is resolved or verified fixed instead of annotating it.
 
+**Write for every agent that works here, not for the one you are.** Documents and scripts carry no conventions, tools, paths or names from the app or editor you run in (its worktree manager, branch prefixes, built-in tools, browser, models), unless the project itself works with that product.
+
 **Write all project documents in English.** Plans, design documents, decision records, domain maps, PROJECT.md, GLOSSARY.md, FLAGGED.md - every project artifact is written in English, regardless of the language you and the user speak in chat. User-facing chat follows the user's language; the documents do not. The product itself (UI, CLI messages, the shipped skill's household vocabulary) stays German.
 
 ## Terminology
@@ -101,7 +103,7 @@ Maintain terminology as part of relevant work when a missing, stale, or ambiguou
 ## Git
 
 - Work directly on `main` - no feature branches by default. When you finish a task, commit it (the user may also ask you to commit mid-way); you don't need to wait to be asked.
-- **Small, quick, low-risk changes go directly on `main`; use a worktree for larger or uncertain tasks, or when concurrent work could interfere.** Create worktrees with `python scripts/worktree.py create <task-name>` (see PROJECT.md -> Development), then work and commit inside them. Once everything is committed, run `python scripts/worktree.py merge <task-name>` to merge into `main` and remove the worktree; the merge commit passes the commit check. For conflicts, follow `.vorch/workflows/worktree-workflow.md`. No user confirmation is needed before merging.
+- **Small, quick, low-risk changes go directly on `main`; use a worktree for larger or uncertain tasks, or when concurrent work could interfere.** Create worktrees only with `python scripts/worktree.py create <task-name>` (see PROJECT.md -> Development), never with the worktree, handoff or archive tools of the app or editor you run in; the branch is named exactly `<task-name>`. Work and commit inside them. Once everything is committed, run `python scripts/worktree.py merge <task-name>` to merge into `main` and remove the worktree; the merge commit passes the commit check. For conflicts, follow `.vorch/workflows/worktree-workflow.md`. No user confirmation is needed before merging.
 - **Commits carry only the user's authorship.** Never commit as an AI tool (such as `Claude <noreply@anthropic.com>`) and never add `Co-Authored-By`, `Claude-Session`, or "Generated with" lines to commit messages or PRs. The hooks enforce this (`scripts/commit_authorship.py`): a tool identity blocks the commit, attribution lines are stripped from messages, and a push carrying either is refused. If a commit is blocked, commit under the user's identity with repository-local config only, never `--global`.
 - **Line endings are handled for you.** `.gitattributes` stores every text file with LF; Git's `CRLF will be replaced by LF` warning is harmless. Never convert files by hand to silence it.
 - Conventional format: `<type>(<scope>): <what>` - lowercase, <=72 chars, no trailing period. Types: `feat` `fix` `docs` `refactor` `perf` `test` `chore`. Breaking change -> `!`.

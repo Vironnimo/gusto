@@ -5,7 +5,7 @@ How to start Gusto from your checkout and check a change in the real app, in the
 ## Rules
 
 - Never test against the installed production service or its data store, and never against the shared `gusto-dev` store: every live run gets its own throwaway store under `.tmp/`.
-- Use the `playwright-cli` Skill for every browser interaction and screenshot (`.agents/skills/playwright-cli/SKILL.md` where your client does not provide it). Never use the Codex in-app browser or the Codex Browser plugin: it is unstable in this workspace and can crash the Codex app.
+- Use the `playwright-cli` Skill for every browser interaction and screenshot (`.agents/skills/playwright-cli/SKILL.md` where your client does not provide it). Never use a browser built into your agent app or its browser plugin: it is unstable in this workspace and can crash the app.
 - Keep screenshots and other output in the same `.tmp/` folder.
 
 ## Steps
