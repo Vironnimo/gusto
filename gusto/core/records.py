@@ -216,14 +216,15 @@ class ShoppingItem:
     deleted: bool = False           # tombstone for sync (never hard-delete)
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        # Shopping sync serializes the entire history, including tombstones.
+        # All fields are scalar and can be copied without a recursive walk.
+        return {name: getattr(self, name) for name in _SHOPPING_ITEM_FIELDS}
 
     @classmethod
     def from_dict(cls, d: dict) -> "ShoppingItem":
         if not isinstance(d, dict):
             raise ValueError("Ein Einkaufslisten-Eintrag muss ein JSON-Objekt sein.")
-        allowed = {f.name for f in fields(cls)}
-        values = {k: v for k, v in d.items() if k in allowed}
+        values = {k: v for k, v in d.items() if k in _SHOPPING_ITEM_FIELD_NAMES}
         if any(not isinstance(values.get(key), str) or not values[key]
                for key in ("id", "text")):
             raise ValueError("Ein Einkaufslisten-Eintrag braucht 'id' und 'text' als Text.")
@@ -238,6 +239,10 @@ class ShoppingItem:
                for key in ("created_at", "updated_at")):
             raise ValueError("Der Zeitstempel eines Einkaufslisten-Eintrags ist ungültig.")
         return cls(**values)
+
+
+_SHOPPING_ITEM_FIELDS = tuple(f.name for f in fields(ShoppingItem))
+_SHOPPING_ITEM_FIELD_NAMES = frozenset(_SHOPPING_ITEM_FIELDS)
 
 
 def new_id() -> str:

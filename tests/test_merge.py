@@ -97,9 +97,12 @@ check(m["a"].text == "local-new", "remote older: local version stays")
 
 # --- 4) tie on updated_at -> local stays ------------------------------------
 reset_local([item("a", "2026-06-23T18:00:00Z", text="local")])
+before_tie = core_storage.change_state()
 result = core_shopping.shopping_merge([item("a", "2026-06-23T18:00:00Z", text="remote")])
 m = by_id(result)
-check(m["a"].text == "local", "tie: local version stays")
+check(m["a"].text == "local" and core_storage.change_state() == before_tie,
+      "tie: local version stays without a new revision")
+expect_valueerror([item("a", "2026-06-23T18:00:00Z", quantity=17)])
 
 
 # --- 5) remote tombstone newer -> item becomes tombstone --------------------
