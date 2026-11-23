@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from pathlib import Path
-import shutil
 import tempfile
 from urllib.parse import urlencode, urlsplit
 
@@ -210,40 +209,45 @@ def _prepared_photo(camera: UploadFile | None,
     if size > MAX_WEB_IMAGE_BYTES:
         raise ValueError("Das Foto ist größer als 25 MB.")
 
-    suffix = Path(upload.filename).suffix or ".image"
-    source_path: Path | None = None
     prepared_path: Path | None = None
     try:
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
-            source_path = Path(handle.name)
-            shutil.copyfileobj(upload.file, handle)
         # Only the preparation (read/validate/convert) translates errors into
         # the "unreadable photo" hint. Failures from the consumer body below
         # (e.g. core failing to copy the prepared file onto a full/locked
         # target) are server-side errors and must propagate unchanged.
         try:
-            with Image.open(source_path) as opened:
-                opened.seek(0)
-                photo = ImageOps.exif_transpose(opened)
+            with Image.open(upload.file) as photo:
+                # JPEG can decode at a smaller scale before allocating pixels.
+                longest_edge = max(photo.size)
+                if photo.format == "JPEG" and longest_edge > MAX_WEB_IMAGE_EDGE:
+                    width, height = photo.size
+                    photo.draft(None, (
+                        max(1, width * MAX_WEB_IMAGE_EDGE // longest_edge),
+                        max(1, height * MAX_WEB_IMAGE_EDGE // longest_edge),
+                    ))
+                # Rotate the smaller image. Both orientations have the same edge cap.
                 photo.thumbnail(
                     (MAX_WEB_IMAGE_EDGE, MAX_WEB_IMAGE_EDGE),
                     Image.Resampling.LANCZOS,
                 )
+                ImageOps.exif_transpose(photo, in_place=True)
                 has_alpha = photo.mode in {"RGBA", "LA"} or (
                     photo.mode == "P" and "transparency" in photo.info
                 )
-                clean = photo.convert("RGBA" if has_alpha else "RGB")
                 with tempfile.NamedTemporaryFile(delete=False, suffix=".webp") as handle:
                     prepared_path = Path(handle.name)
-                clean.save(prepared_path, format="WEBP", quality=84, method=4)
+                mode = "RGBA" if has_alpha else "RGB"
+                if photo.mode == mode:
+                    photo.save(prepared_path, format="WEBP", quality=84, method=4)
+                else:
+                    with photo.convert(mode) as converted:
+                        converted.save(prepared_path, format="WEBP", quality=84, method=4)
         except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
             raise ValueError(
                 "Das Foto konnte nicht gelesen werden. Bitte JPG, PNG, WebP oder GIF verwenden."
             ) from error
         yield prepared_path
     finally:
-        if source_path is not None:
-            source_path.unlink(missing_ok=True)
         if prepared_path is not None:
             prepared_path.unlink(missing_ok=True)
 
