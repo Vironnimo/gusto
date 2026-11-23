@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from datetime import date
+from pathlib import Path
 import gusto.core.records as records
 import gusto.core._validation as validation
 import gusto.core.storage as storage
@@ -12,31 +13,46 @@ import gusto.core.errors as errors
 
 
 def load_recipes() -> list[records.Recipe]:
-    p = storage.index_path()
-    if not p.exists():
+    path = storage.index_path()
+    return _decode_index(_read_index(path), path.name)
+
+
+def _read_index(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as error:
+        raise ValueError(
+            f"Ungültiger Rezeptkatalog in '{path.name}': {error}"
+        ) from error
+
+
+def _decode_index(content: str | None, filename: str) -> list[records.Recipe]:
+    if content is None:
         return []
     try:
-        raw = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        raw = json.loads(content)
+    except json.JSONDecodeError as error:
         raise ValueError(
-            f"Ungültiger Rezeptkatalog in '{p.name}': {error}"
+            f"Ungültiger Rezeptkatalog in '{filename}': {error}"
         ) from error
     if not isinstance(raw, list):
         raise ValueError(
-            f"Ungültiger Rezeptkatalog in '{p.name}': JSON-Liste erwartet."
+            f"Ungültiger Rezeptkatalog in '{filename}': JSON-Liste erwartet."
         )
     recipes = []
     for entry in raw:
         if not isinstance(entry, dict):
             raise ValueError(
-                f"Ungültiger Rezeptkatalog in '{p.name}': "
+                f"Ungültiger Rezeptkatalog in '{filename}': "
                 "jeder Eintrag muss ein JSON-Objekt sein."
             )
         try:
             recipes.append(records.Recipe.from_dict(entry))
         except ValueError as error:
             raise ValueError(
-                f"Ungültiger Rezeptkatalog in '{p.name}': {error}"
+                f"Ungültiger Rezeptkatalog in '{filename}': {error}"
             ) from error
     return recipes
 

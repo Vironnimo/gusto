@@ -6,6 +6,7 @@ Shopping needs (`Einkaufsbedarf`), aliases and ranked preferred-product cards in
 
 - Commands address a need by its id or its exact canonical name after normalization; aliases do not address a need.
 - A label is the canonical name or an alias, compared after `normalize_shopping_text` (trim, collapse whitespace, lowercase, `ß` to `ss`). A normalized label may belong to only one need; creating, renaming or aliasing into another need's label is an error, and `check` reports violations as `duplicate_favorite_aliases`.
+- Shopping list views match a batch of labels against one preference snapshot. If an existing store contains a duplicate label, the first stored need wins in both single and batch lookups.
 - Creating a need silently drops aliases that repeat its name or each other. Re-adding an alias the need already has is an idempotent no-op without an event; removing an absent alias is an error.
 - Renaming keeps the old name as an alias so existing list wording keeps matching, and removes an alias equal to the new name.
 - Names, aliases, brand, store and note must be single-line.

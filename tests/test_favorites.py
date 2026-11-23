@@ -19,6 +19,7 @@ os.environ["GUSTO_HOME"] = os.fspath(HOME)
 import gusto.core.checks as core_checks  # noqa: E402
 import gusto.core.errors as core_errors  # noqa: E402
 import gusto.core.favorites as core_favorites  # noqa: E402
+import gusto.core.records as core_records  # noqa: E402
 import gusto.core.storage as core_storage  # noqa: E402
 
 
@@ -184,6 +185,14 @@ def main():
           "server matching must normalize German sharp-s like the browser")
     check(core_favorites.favorite_match("400 g Pizzateig") is None,
           "matching must not guess quantities or substrings")
+    overlapping = core_records.ShoppingNeed(id="legacy-collision", name="1 Rolle Pizzateig")
+    core_favorites.favorites_save([need, overlapping])
+    labels = [" PIZZATEIG ", "1   Rolle Pizzateig", "400 g Pizzateig", ""]
+    matches = core_favorites.favorite_matches(labels)
+    check(matches == {label: core_favorites.favorite_match(label) for label in labels}
+          and matches[labels[1]].id == need.id,
+          "batch matching must preserve exact labels and the first stored match")
+    core_favorites.favorites_save([need])
     expect_valueerror(core_favorites.favorite_add_need, "1 Rolle Pizzateig")
 
     core_favorites.favorite_add_alias(need.id, "Frischer Pizzateig")

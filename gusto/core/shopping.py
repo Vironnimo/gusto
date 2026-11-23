@@ -422,6 +422,8 @@ def _shopping_merge_unlocked(remote_items: list[dict]) -> list[records.ShoppingI
         # id only remote -> take it over.
         # id on both sides -> later updated_at wins;
         # on a tie the local version stays.
+        if local is not None and remote.updated_at == local.updated_at:
+            continue
         remote_version = timestamps._version_key(remote.updated_at)
         if local is None or remote_version > timestamps._version_key(local.updated_at):
             if remote_version[0]:

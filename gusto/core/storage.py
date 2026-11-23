@@ -8,7 +8,7 @@ import tempfile
 import threading
 import time
 from contextlib import contextmanager
-from functools import wraps
+from functools import lru_cache, wraps
 from pathlib import Path
 import gusto.core.errors as errors
 
@@ -166,8 +166,8 @@ def categories_path() -> Path:
     return data_dir() / "categories.json"
 
 
-def recipe_file(slug: str) -> Path:
-    return recipes_dir() / f"{slug}.md"
+def recipe_file(slug: str, *, directory: Path | None = None) -> Path:
+    return (recipes_dir() if directory is None else directory) / f"{slug}.md"
 
 
 def shopping_path() -> Path:
@@ -378,9 +378,18 @@ def rollback_completed(checkpoint: int) -> None:
         _MUTATION_CONTEXT.writes = checkpoint
 
 
-def _load_change_journal() -> dict:
+def _read_change_journal() -> str | None:
     path = changes_path()
-    if not path.exists():
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"Ungültiges Gusto-Änderungsjournal: {error}") from error
+
+
+def _decode_change_journal(content: str | None) -> dict:
+    if content is None:
         return {
             "revision": 0,
             "resources": [],
@@ -389,8 +398,8 @@ def _load_change_journal() -> dict:
             "compacted_resources": [],
         }
     try:
-        state = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        state = json.loads(content)
+    except json.JSONDecodeError as error:
         raise ValueError(f"Ungültiges Gusto-Änderungsjournal: {error}") from error
     if not isinstance(state, dict):
         raise ValueError("Ungültiges Gusto-Änderungsjournal: JSON-Objekt erwartet.")
@@ -438,21 +447,30 @@ def _load_change_journal() -> dict:
     }
 
 
+# Replay repeatedly sees the same file while the store is idle. Keying by
+# contents preserves visibility of atomic replacements by any Core process.
+_decode_replay_journal = lru_cache(maxsize=1)(_decode_change_journal)
+
+
 def change_state() -> dict:
     """Return the latest persisted change revision and affected resources."""
-    state = _load_change_journal()
+    state = _decode_change_journal(_read_change_journal())
     return {
         "revision": state["revision"],
         "resources": state["resources"],
     }
 
 
-def change_events(after_revision: int = 0) -> list[dict]:
-    """Return retained change events newer than ``after_revision``."""
+def change_events(after_revision: int = 0, *, reset_ahead: bool = False) -> list[dict]:
+    """Return retained events, or the current state if replay starts too far ahead."""
     if (isinstance(after_revision, bool) or not isinstance(after_revision, int)
             or after_revision < 0):
         raise ValueError("Die Änderungsrevision muss eine nichtnegative ganze Zahl sein.")
-    state = _load_change_journal()
+    state = _decode_replay_journal(_read_change_journal())
+    if after_revision >= state["revision"]:
+        if reset_ahead and after_revision > state["revision"]:
+            return [{"revision": state["revision"], "resources": list(state["resources"])}]
+        return []
     events = []
     cursor = after_revision
     if after_revision < state["compacted_revision"]:
@@ -462,15 +480,12 @@ def change_events(after_revision: int = 0) -> list[dict]:
         })
         cursor = state["compacted_revision"]
     for event in state["events"]:
-        if (isinstance(event, dict)
-                and isinstance(event.get("revision"), int)
-                and event["revision"] > cursor
-                and isinstance(event.get("resources"), list)):
+        if event["revision"] > cursor:
             events.append({
                 "revision": event["revision"],
                 "resources": list(event["resources"]),
             })
-    if not events and state["revision"] > after_revision:
+    if not events:
         events.append({
             "revision": state["revision"],
             "resources": list(state["resources"]),
@@ -487,7 +502,7 @@ def _record_change(resources) -> dict:
     if not normalized:
         return change_state()
     with _mutation_locks("events"):
-        state = _load_change_journal()
+        state = _decode_change_journal(_read_change_journal())
         event = {
             "revision": state["revision"] + 1,
             "resources": normalized,

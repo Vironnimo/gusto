@@ -49,7 +49,7 @@ check(version and version.group(1) == gusto.__version__,
       "package and runtime versions must agree")
 for requirement in (
     "fastapi", "uvicorn[standard]", "jinja2", "markdown",
-    "python-multipart", "pillow",
+    "python-multipart", "pillow>=10.1",
 ):
     check(f'"{requirement}"' in project.lower(),
           f"web runtime dependency missing: {requirement}")

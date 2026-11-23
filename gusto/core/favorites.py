@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 import gusto.core._images as image_files
 import gusto.core.records as records
@@ -75,10 +76,25 @@ def favorite_match(text: str, needs: list[records.ShoppingNeed] | None = None) -
     if not normalized:
         return None
     for need in favorites_load() if needs is None else needs:
-        labels = [need.name, *need.aliases]
-        if normalized in {normalize_shopping_text(label) for label in labels}:
+        if normalized in _normalized_labels(need):
             return need
     return None
+
+
+def favorite_matches(texts: Iterable[str]) -> dict[str, records.ShoppingNeed | None]:
+    """Match several list labels from one preference snapshot."""
+    by_label: dict[str, records.ShoppingNeed] = {}
+    for need in favorites_load():
+        for label in _normalized_labels(need):
+            if label:
+                by_label.setdefault(label, need)
+    return {text: by_label.get(normalize_shopping_text(text))
+            for text in dict.fromkeys(texts)}
+
+
+def _normalized_labels(need: records.ShoppingNeed) -> Iterator[str]:
+    for label in (need.name, *need.aliases):
+        yield normalize_shopping_text(label)
 
 
 def product_stores(product: records.FavoriteProduct) -> list[str]:
@@ -135,8 +151,7 @@ def _favorite_label_owner(label: str, needs: list[records.ShoppingNeed],
     for need in needs:
         if need.id == except_need_id:
             continue
-        if normalized in {normalize_shopping_text(value)
-                          for value in [need.name, *need.aliases]}:
+        if normalized in _normalized_labels(need):
             return need
     return None
 

@@ -52,9 +52,10 @@ import gusto.core.catalog.recipes as core_recipes  # noqa: E402
 import gusto.core.storage as core_storage  # noqa: E402
 
 CAMERA_PHOTO = TESTDATA / "camera-original.jpg"
-camera_image = Image.new("RGB", (2400, 1200), "#c96b42")
+camera_image = Image.new("RGB", (4000, 2000), "#c96b42")
 camera_exif = Image.Exif()
 camera_exif[0x010E] = "private camera metadata"
+camera_exif[0x0112] = 6  # rotate 90 degrees clockwise
 camera_image.save(CAMERA_PHOTO, quality=92, exif=camera_exif)
 
 env = {**os.environ, "GUSTO_HOME": str(TESTDATA)}
@@ -398,8 +399,8 @@ try:
         uploaded = next(item for item in recipe_data if item["slug"] == "test-pfannkuchen")["images"][0]
         uploaded_path = TESTDATA / "images" / "test-pfannkuchen" / uploaded["filename"]
         with Image.open(uploaded_path) as normalized:
-            check(normalized.format == "WEBP" and normalized.size == (1920, 960),
-                  "web photo is normalized to WebP and a 1920 px maximum edge")
+            check(normalized.format == "WEBP" and normalized.size == (960, 1920),
+                  "web photo honors EXIF orientation and is saved as WebP with a 1920 px edge")
             check(not normalized.getexif(), "web photo metadata is removed")
 
         page.set_input_files("input[name=image_file]", PRODUCT_PHOTO)

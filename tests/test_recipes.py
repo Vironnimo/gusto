@@ -258,9 +258,9 @@ def search_checks():
     read_slugs = []
     original_content = core_records.Recipe.content
 
-    def record_content(recipe):
+    def record_content(recipe, **kwargs):
         read_slugs.append(recipe.slug)
-        return original_content(recipe)
+        return original_content(recipe, **kwargs)
 
     with patch.object(core_records.Recipe, "content", record_content):
         check([r.slug for r in core_search.search("pasta italienisch", match="all")]
@@ -313,6 +313,9 @@ def facet_checks():
     check([group["key"] for group in groups]
           == ["cuisine", "dish", "diet", "other"],
           "used tag groups must preserve category order and place unassigned tags last")
+    hits, search_groups = core_search.search_with_tag_groups("tomaten", ["italienisch"])
+    check([recipe.slug for recipe in hits] == [pasta.slug] and search_groups == groups,
+          "filtered results must retain tag groups for the whole catalog")
     check([group["key"] for group in core_categories.tag_groups(only_used=False)]
           == ["cuisine", "dish", "diet"],
           "all defined tag groups must not gain unassigned recipe tags")
@@ -507,6 +510,10 @@ def image_checks():
     step = core_images.add_recipe_image(
         pasta.slug, source, role="step", caption="Sauce einrühren",
     )
+    lookup = core_images.get_recipe_image(pasta.slug, step.id)
+    lookup.caption = "Local edit"
+    check(core_images.get_recipe_image(pasta.slug, step.id).caption == step.caption,
+          "changing a returned image must leave subsequent lookups unchanged")
     images, cover_id = core_images.list_recipe_images(pasta.slug)
     check(len(images) == 2 and cover_id == finished.id,
           "the first image must become the default cover")
@@ -518,11 +525,15 @@ def image_checks():
     )
     check(changed_image.role == "technique" and changed_image.caption == "Vom Herd nehmen",
           "image role and caption must be editable")
+    check(core_images.get_recipe_image(pasta.slug, step.id) == changed_image,
+          "image lookups must see catalog changes after returning a saved image")
     check(core_recipes.get(pasta.slug).cover_image.id == step.id,
           "an arbitrary stored image must be selectable as cover")
     fallback_cover = core_images.remove_recipe_image(pasta.slug, step.id)
     check(fallback_cover == finished.id and not core_images.recipe_image_path(pasta.slug, step).exists(),
           "removing the cover must select the first remaining image")
+    check(core_images.get_recipe_image(pasta.slug, step.id) is None,
+          "image lookups must stop returning removed images")
     expect_valueerror(core_images.add_recipe_image, pasta.slug, core_storage.project_root() / "missing.png")
     fake_source = core_storage.project_root() / "fake.png"
     fake_source.write_bytes(b"not an image")

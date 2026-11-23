@@ -34,7 +34,6 @@ HOME = Path(tempfile.mkdtemp(prefix="gusto-web-render-test-"))
 os.environ["GUSTO_HOME"] = os.fspath(HOME)
 
 from gusto import web, rendering # noqa: E402
-import gusto.core.catalog.categories as core_categories  # noqa: E402
 import gusto.core.catalog.images as core_images  # noqa: E402
 import gusto.core.catalog.recipes as core_recipes  # noqa: E402
 import gusto.core.catalog.snapshots as core_snapshots  # noqa: E402
@@ -503,8 +502,7 @@ def test_tag_filters_keep_stale_selections_removable():
     # tag must retain a removal link, including case-duplicate query values.
     groups = [{"key": "cuisine", "label": "Küche", "tags": ["italienisch"]}]
     selected = ["Italienisch", "nicht mehr da", "NICHT MEHR DA"]
-    with patch.object(core_categories, "tag_groups", return_value=groups):
-        bar = web._tag_bar("Salz & Pfeffer", selected)
+    bar = web._tag_bar("Salz & Pfeffer", selected, groups)
     check(len(bar) == 2, "stale selected tags must have a visible filter group")
     active = [chip for group in bar for chip in group["chips"] if chip["on"]]
     check(len(active) == 2, "case-equivalent active tags must have one control")
@@ -543,19 +541,20 @@ def test_prepared_photo_translates_only_preparation_errors():
     check(isinstance(caught, ValueError) and "gelesen" in str(caught),
           f"unreadable photos must yield the German notice, got {caught!r}")
 
-    # A failed upload copy must also clean the temporary source it opened.
+    # A failed WebP encode must clean the temporary output it opened.
+    upload = upload_png()
     temporary_file = tempfile.NamedTemporaryFile
     with tempfile.TemporaryDirectory() as scratch:
         with patch.object(web.tempfile, "NamedTemporaryFile",
                           side_effect=lambda **kwargs: temporary_file(dir=scratch, **kwargs)), \
-                patch.object(web.shutil, "copyfileobj", side_effect=OSError("disk full")):
+                patch.object(Image.Image, "save", side_effect=OSError("disk full")):
             try:
-                with web._prepared_photo(upload_png(), None):
-                    raise AssertionError("a failed copy must never reach Core")
-            except OSError:
-                pass
+                with web._prepared_photo(upload, None):
+                    raise AssertionError("a failed encode must never reach Core")
+            except ValueError as error:
+                check("gelesen" in str(error), "a failed encode must yield the photo notice")
         check(not list(Path(scratch).iterdir()),
-              "a failed upload copy must not leave its partial temporary file behind")
+              "a failed encode must not leave its partial temporary file behind")
 
 
 def main():

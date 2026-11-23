@@ -16,7 +16,9 @@ Event resources per transaction default to its locks; overrides: archive purge p
 
 ## Replay
 
-`change_events(after)` rejects negative or non-integer values. When `after < compacted_revision` it first yields one synthetic event at `compacted_revision` with `compacted_resources`, then retained events above the cursor. If nothing is retained but `revision > after`, it yields one synthetic current event. `after >= revision` yields nothing. The SSE layer sends the current state instead when a client's `after` exceeds the current revision (`service.md`).
+`change_events(after)` rejects negative or non-integer values. When `after < compacted_revision` it first yields one synthetic event at `compacted_revision` with `compacted_resources`, then retained events above the cursor. If nothing is retained but `revision > after`, it yields one synthetic current event. `after >= revision` yields nothing by default. SSE reconnects pass `reset_ahead=True` so a cursor ahead of the current revision receives the current state in the same read (`service.md`).
+
+Replay reads the file on every call and reuses decoded state only when its contents match the one cached journal. Cache entries stay private and replay returns fresh events and resource lists. Writes, health and diagnostics decode their own fresh reads.
 
 Legacy migration (in memory, persisted with the next write): a journal without compacted fields whose first retained event is above revision 1 is treated as compacted up to that point with all four resources, forcing a broad refresh.
 

@@ -163,7 +163,7 @@ Evidence: `install.ps1`, `install.sh` and `install.main` define bootstrap/repair
 | Text | Reason |
 |---|---|
 | `Windows PowerShell 5.1 or newer; no preinstalled Python is required.` | Prevents unnecessary system-Python installation on Windows. |
-| `Linux with Python 3.10 or newer.` | States the required Linux interpreter version. |
+| `Linux with Python 3.10 or newer, venv support, and a systemd --user session.` | Identifies the Linux prerequisites for the runtime and user service. |
 | `Run as the normal target user.` | Selects the user who owns paths and autostart. |
 | `Never request administrator rights, sudo, a machine-wide PATH change, or a system service.` | Prevents system-wide installation and unnecessary privilege escalation. |
 | `Gusto binds to the LAN and intentionally has no authentication or tokens.` | Makes the unauthenticated LAN exposure explicit. |
@@ -171,7 +171,7 @@ Evidence: `install.ps1`, `install.sh` and `install.main` define bootstrap/repair
 | `Never expose its port directly to the public internet.` | Prevents direct public exposure of an unauthenticated service. |
 | `Windows starts it with a limited Scheduled Task at current-user logon.` | Explains Windows logon startup and limited privileges. |
 | `Linux starts it with systemd --user.` | Explains the per-user Linux service backend. |
-| `Neither starts before login.` | Prevents promising availability before the user logs in. |
+| `On Linux, the administrator can enable systemd lingering for the account to start Gusto at boot.` | Explains boot-time availability on a headless host without expanding install authority. |
 | `Lifecycle commands act on this machine's installation; --server does not redirect them to a remote host.` | Prevents mistaking server URL selection for remote service administration. |
 | `For a remote service, run them on its host.` | Locates lifecycle execution on the machine owning the remote service. |
 | `Service control and update use the managed installation containing the running CLI, including a custom app...` | Prevents custom installations from controlling the platform-default app. |

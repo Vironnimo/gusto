@@ -278,6 +278,9 @@ def check_compacted_event_replay():
         any("catalog" in event["resources"] for event in replay),
         "compacted replay must retain resources from dropped events",
     )
+    replay[-1]["resources"].clear()
+    check(core_storage.change_events(before)[-1]["resources"] == ["shopping"],
+          "editing a returned event must leave subsequent replays intact")
 
 
 def check_client_failure_recovery():

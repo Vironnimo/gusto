@@ -56,7 +56,7 @@ The data store is outside the app root. Lifecycle code creates the initial direc
 
 ## Conventions
 
-- Installation is per user: no system service or machine PATH. Linux refuses root; Windows uses an interactive logon task with limited privileges. There is no before-login start and Linux does not enable lingering.
+- Installation is per user: no system service or machine PATH. Windows uses a limited interactive logon task. Linux refuses root and leaves systemd lingering to the administrator; enabling it for the account allows startup at boot (`README.md`).
 - Install, repair and update share the per-app lock and re-read state/ownership after acquiring it. Runtime venvs are built at their final path because their launchers embed absolute interpreter paths.
 - Install, repair, update, rollback, start and restart bind health to `ok:true`, expected version and expected data path. A parsed, mismatching response fails immediately. Unreachable/non-200 responses and invalid JSON/UTF-8 responses are polled for up to 30 seconds.
 - A Windows task name alone does not establish ownership. Registration, control and removal compare the fixed Gusto description before touching an existing task. Keep the check consistent in `service.py`, `uninstall.py` and the Windows deploy adapter.
