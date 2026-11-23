@@ -60,7 +60,8 @@ The slug joins Markdown, metadata, images, archive, log entries, shopping source
 - Separate clients may create recipes, record cooking, replace content or import images concurrently without lost index, log or image metadata; the final order follows lock acquisition.
 - Archiving requires the Markdown file; repair a missing file with `content set` first. Restore rejects an active recipe or existing active files with the same slug.
 - Cooking, ingredient import and new source attribution require an active recipe. Log entries and visible shopping items are not part of a snapshot; they keep the slug and resolve through `recipe_references()`. A purge can leave raw-slug log history (`unresolved_log_references` warning).
-- Search reads Markdown files from disk; ingredient text participates in full-text results.
+- The web list gets search hits and used tag groups from one set of catalog reads. Full-text search reads candidate Markdown files from disk, resolving their directory once per query.
+- Active image lookups cache metadata from one validated catalog version, keyed by the exact index contents. Atomic index replacements are visible on the next lookup.
 
 ## Tests
 

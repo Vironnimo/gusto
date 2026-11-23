@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import gusto.core.catalog.recipes as recipe_store
+import gusto.core.records as records
 import gusto.core.storage as storage
 import gusto.core.errors as errors
 
@@ -293,13 +294,18 @@ def tag_groups(only_used: bool = True) -> list[dict]:
     dropped; actually-used tags without a category come last as a "Sonstige"
     group. only_used=False: all defined categories/tags."""
     categories = load_categories()
+    recipes = recipe_store.load_recipes() if only_used else None
+    return _tag_groups(categories, recipes)
+
+
+def _tag_groups(categories: dict[str, dict], recipes: list[records.Recipe] | None) -> list[dict]:
     used_names = None
-    if only_used:
+    if recipes is not None:
         # Facets match tags case-insensitively across recipes as well as
         # within one recipe. Keep the first catalog spelling for unassigned
         # tags; named categories still supply their own canonical spelling.
         used: dict[str, str] = {}
-        for recipe in recipe_store.load_recipes():
+        for recipe in recipes:
             for tag in recipe.tags:
                 used.setdefault(tag.lower(), tag)
         used_names = sorted(used.values(), key=str.lower)

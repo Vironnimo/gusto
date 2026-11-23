@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import shutil
 import uuid
+from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 import gusto.core._images as image_files
 import gusto.core.records as records
 import gusto.core._timestamps as timestamps
@@ -12,6 +15,9 @@ import gusto.core.catalog.recipes as recipe_store
 import gusto.core.catalog.snapshots as snapshots
 import gusto.core.storage as storage
 import gusto.core.errors as errors
+
+
+_IMAGE_LOOKUP_LOCK = Lock()
 
 
 def recipe_image_path(slug: str, image: records.RecipeImage) -> Path:
@@ -38,10 +44,21 @@ def list_recipe_images(slug: str) -> tuple[list[records.RecipeImage], str | None
 
 
 def get_recipe_image(slug: str, image_id: str) -> records.RecipeImage | None:
-    recipe = recipe_store.get(slug)
-    if recipe is None:
-        return None
-    return next((image for image in recipe.images if image.id == image_id), None)
+    path = storage.index_path()
+    with _IMAGE_LOOKUP_LOCK:
+        images = _images_by_recipe(recipe_store._read_index(path), path.name).get(slug, ())
+    match = next((image for image in images if image.id == image_id), None)
+    return replace(match) if match is not None else None
+
+
+@lru_cache(maxsize=1)
+def _images_by_recipe(content: str | None, filename: str) -> dict[str, tuple[records.RecipeImage, ...]]:
+    # Cover requests often arrive in a burst. Cache one validated image lookup
+    # by exact index contents so replacements by any Core process take effect.
+    images: dict[str, tuple[records.RecipeImage, ...]] = {}
+    for recipe in recipe_store._decode_index(content, filename):
+        images.setdefault(recipe.slug, tuple(recipe.images))
+    return images
 
 
 @storage.locked_mutation("catalog")

@@ -34,7 +34,6 @@ HOME = Path(tempfile.mkdtemp(prefix="gusto-web-render-test-"))
 os.environ["GUSTO_HOME"] = os.fspath(HOME)
 
 from gusto import web, rendering # noqa: E402
-import gusto.core.catalog.categories as core_categories  # noqa: E402
 import gusto.core.catalog.images as core_images  # noqa: E402
 import gusto.core.catalog.recipes as core_recipes  # noqa: E402
 import gusto.core.catalog.snapshots as core_snapshots  # noqa: E402
@@ -503,8 +502,7 @@ def test_tag_filters_keep_stale_selections_removable():
     # tag must retain a removal link, including case-duplicate query values.
     groups = [{"key": "cuisine", "label": "Küche", "tags": ["italienisch"]}]
     selected = ["Italienisch", "nicht mehr da", "NICHT MEHR DA"]
-    with patch.object(core_categories, "tag_groups", return_value=groups):
-        bar = web._tag_bar("Salz & Pfeffer", selected)
+    bar = web._tag_bar("Salz & Pfeffer", selected, groups)
     check(len(bar) == 2, "stale selected tags must have a visible filter group")
     active = [chip for group in bar for chip in group["chips"] if chip["on"]]
     check(len(active) == 2, "case-equivalent active tags must have one control")

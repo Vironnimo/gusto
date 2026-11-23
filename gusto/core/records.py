@@ -56,10 +56,13 @@ class Recipe:
     def path(self) -> Path:
         return storage.recipe_file(self.slug)
 
-    def content(self) -> str:
+    def content(self, *, directory: Path | None = None) -> str:
         """Pure Markdown content from the .md file."""
-        p = self.path
-        return p.read_text(encoding="utf-8") if p.exists() else ""
+        path = storage.recipe_file(self.slug, directory=directory)
+        try:
+            return path.read_text(encoding="utf-8")
+        except (FileNotFoundError, NotADirectoryError):
+            return ""
 
     @property
     def cover_image(self) -> RecipeImage | None:

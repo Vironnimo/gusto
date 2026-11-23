@@ -166,8 +166,8 @@ def categories_path() -> Path:
     return data_dir() / "categories.json"
 
 
-def recipe_file(slug: str) -> Path:
-    return recipes_dir() / f"{slug}.md"
+def recipe_file(slug: str, *, directory: Path | None = None) -> Path:
+    return (recipes_dir() if directory is None else directory) / f"{slug}.md"
 
 
 def shopping_path() -> Path:

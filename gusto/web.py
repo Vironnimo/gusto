@@ -24,7 +24,6 @@ from . import api, rendering
 import gusto.core.records as core_records
 import gusto.core.backup as core_backup
 import gusto.core.catalog.archive as core_archive
-import gusto.core.catalog.categories as core_categories
 import gusto.core.catalog.images as core_images
 import gusto.core.catalog.recipes as core_recipes
 import gusto.core.catalog.search as core_search
@@ -121,14 +120,14 @@ def _filter_href(q: str, tags: list[str]) -> str:
     return "/?" + urlencode(params) if params else "/"
 
 
-def _tag_bar(q: str, selected: list[str]) -> list[dict]:
+def _tag_bar(q: str, selected: list[str], groups: list[dict]) -> list[dict]:
     """Grouped tag chips for the filter bar. Each chip knows its toggle link,
     which adds its tag to the selection or removes it -- the rest of the
     selection and the search stay intact."""
     sel = {t.lower() for t in selected}
     bar = []
     displayed = set()
-    for g in core_categories.tag_groups(only_used=True):
+    for g in groups:
         chips = []
         for name in g["tags"]:
             displayed.add(name.lower())
@@ -256,12 +255,13 @@ def _prepared_photo(camera: UploadFile | None,
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request, q: str = "", tag: list[str] = Query(default=[])):
-    recipes = sorted(core_search.search(query=q, tags=tag), key=lambda r: r.title.lower())
+    recipes, groups = core_search.search_with_tag_groups(q, tag)
+    recipes.sort(key=lambda r: r.title.lower())
     selected_count = len({item.lower() for item in tag})
     return templates.TemplateResponse(request, "list.html", {
         "nav": "recipes", "title": "Rezepte",
         "recipes": recipes, "q": q,
-        "tag_bar": _tag_bar(q, tag),
+        "tag_bar": _tag_bar(q, tag, groups),
         "selected": bool(tag),
         "selected_tags": tag,
         "selected_count": selected_count,
