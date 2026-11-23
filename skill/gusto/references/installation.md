@@ -19,14 +19,15 @@ does not silently modify an agent host.
 ## Requirements and trust boundary
 
 - Windows PowerShell 5.1 or newer; no preinstalled Python is required.
-- Linux with Python 3.10 or newer.
+- Linux with Python 3.10 or newer, `venv` support, and a `systemd --user` session.
 - Run as the normal target user. Never request administrator rights, `sudo`, a
   machine-wide PATH change, or a system service.
 - Gusto binds to the LAN and intentionally has no authentication or tokens.
   This is the user's explicit trusted-home-LAN model. Never expose its port
   directly to the public internet.
 - Windows starts it with a limited Scheduled Task at current-user logon. Linux
-  starts it with `systemd --user`. Neither starts before login.
+  starts it with `systemd --user`. On Linux, the administrator can enable systemd
+  lingering for the account to start Gusto at boot.
 - Lifecycle commands act on this machine's installation; `--server` does not
   redirect them to a remote host. For a remote service, run them on its host.
 - Service control and `update` use the managed installation containing the

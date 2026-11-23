@@ -45,18 +45,50 @@ resolved by the user.
 irm https://github.com/Vironnimo/gusto/releases/latest/download/install.ps1 | iex
 ```
 
-### Linux
+### Linux (including Raspberry Pi)
+
+Use a regular login for the account that will run Gusto, for example over SSH
+with PAM enabled. The installer needs the account's `systemd --user` session
+and Python 3.10 or newer with `venv` support. On Raspberry Pi OS (64-bit) or
+Debian, install the prerequisites if needed:
+
+```bash
+sudo apt update
+sudo apt install --no-install-recommends curl ca-certificates python3-venv
+```
+
+Run the public release installer as that account, without `sudo`:
 
 ```bash
 curl -fsSL https://github.com/Vironnimo/gusto/releases/latest/download/install.sh | bash
 ```
 
-Afterwards open `http://<computer-name>:8000` from another device in the LAN
-or `http://localhost:8000` locally. Normal updates are deliberately separate:
+If port 8000 is in use, replace `bash` with `bash -s -- --port 8010` in the
+command above. Open `http://<computer-name>:8000` from another device in the
+LAN, or `http://localhost:8000` locally, using the port you selected. If the
+shell cannot find `gusto` yet, use `~/.local/bin/gusto` or add `~/.local/bin`
+to your `PATH`.
+
+To keep Gusto running after logout and start it at boot on a headless Pi,
+enable systemd lingering for the account that installed it:
 
 ```bash
+sudo loginctl enable-linger "$USER"
+```
+
+This setting applies to the account's user services. The installer leaves
+that choice to the administrator. See the [systemd documentation](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html).
+
+Run updates as the same user who installed Gusto. `--check` reports availability
+without changing the installation.
+
+```bash
+gusto update --check
 gusto update
 ```
+
+The updater verifies downloads and checks the new version after starting it.
+If activation fails, it attempts to restore the previous healthy version.
 
 A damaged downloaded Windows Python package stops the update before activation;
 the active version remains selected. If a retained version's runtime marker is
@@ -66,7 +98,7 @@ interpreters it may need.
 Running the installer again is rejected. Use its explicit `--repair` /
 `-Repair` mode only to repair an existing managed installation. `gusto status`,
 `gusto start`, `gusto stop`, and `gusto restart` control the current-user
-service. Gusto does not start before login.
+service.
 
 Service control and `update` use the managed installation containing the running
 CLI, including custom app directories. From a checkout or unmanaged Python they
@@ -297,11 +329,11 @@ Autostart is part of a successful installation:
 - Linux writes `~/.config/systemd/user/gusto.service` and enables it with
   `systemctl --user enable --now`.
 
-Both start the service immediately and restart it after failures. Neither
-requires administrator rights, neither runs before user login, and uninstall
-removes the integration. The scripts under `deploy/` remain compatibility
-entry points for existing source-based setups; new systems use the public
-one-shot installer.
+Both start the service immediately and restart it after failures. By default
+the next start is at user login. Linux can start at boot with the account's
+lingering setting enabled. Uninstall removes the Gusto service registration.
+The scripts under `deploy/` remain compatibility entry points for existing
+source-based setups. New systems use the public one-shot installer.
 
 ## Uninstall
 
