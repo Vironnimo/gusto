@@ -736,7 +736,7 @@ def favorite_product_remove_route(need_id: str, product_id: str):
 @app.get("/shopping", response_class=HTMLResponse)
 def shopping_page(request: Request, error: str = ""):
     items = core_shopping.shopping_list()
-    needs = core_favorites.favorites_load()
+    matches = core_favorites.favorite_matches(item.text for item in items)
     open_items = [i for i in items if not i.checked]
     done_items = [i for i in items if i.checked]
     source_references = _recipe_reference_map()
@@ -744,8 +744,7 @@ def shopping_page(request: Request, error: str = ""):
         "nav": "shopping", "title": "Einkaufsliste",
         "open_items": open_items, "done_items": done_items,
         "source_references": source_references,
-        "favorite_matches": {item.id: core_favorites.favorite_match(item.text, needs)
-                             for item in items},
+        "favorite_matches": {item.id: matches[item.text] for item in items},
         "error": SHOPPING_NOTICES.get(error, ""),
     })
 

@@ -737,10 +737,10 @@ def _shopping_list(arguments: dict, _attachments: dict) -> list[dict]:
     )
     if store is None:
         return [item.to_dict() for item in items]
-    needs = core_favorites.favorites_load()
+    matches = core_favorites.favorite_matches(item.text for item in items)
     result = []
     for item in items:
-        need = core_favorites.favorite_match(item.text, needs=needs)
+        need = matches[item.text]
         result.append({**item.to_dict(), "favorite": (
             core_favorites.favorite_for_store(need, store) if need else None
         )})
