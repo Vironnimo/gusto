@@ -1068,17 +1068,14 @@ async def event_stream(request: Request, *, after_revision: int | None = None,
                        poll_seconds: float = 0.2,
                        heartbeat_seconds: float = 15.0):
     """Yield an initial state/replay, then new retained events and heartbeats."""
-    current = await run_in_threadpool(core_storage.change_state)
     if after_revision is None:
-        initial_events = [current]
-        revision = current["revision"]
-    elif after_revision > current["revision"]:
-        # A client revision from another/reset store must not suppress all
-        # future events in this store.
+        current = await run_in_threadpool(core_storage.change_state)
         initial_events = [current]
         revision = current["revision"]
     else:
-        initial_events = await run_in_threadpool(core_storage.change_events, after_revision)
+        initial_events = await run_in_threadpool(
+            core_storage.change_events, after_revision, reset_ahead=True,
+        )
         revision = after_revision
     for event in initial_events:
         yield _sse_data(event)

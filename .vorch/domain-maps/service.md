@@ -210,7 +210,6 @@ server paths.
 - The 25 MiB attachment limit exists in both modules; keep them equal. The
   client limit is inclusive. The 40 MiB body limit leaves room for one Base64
   attachment plus the envelope.
-- Each open EventSource reads the journal every 0.2 s in the thread pool.
 
 ## Agent-facing text
 
